@@ -228,6 +228,37 @@ tambem resolve** - o comando acima so faz o que o boot faria. Depois de
 qualquer `apt upgrade` que toque em pacote `nvidia-*`, suba um container de
 GPU para conferir, em vez de descobrir no proximo swap.
 
+### Kernel novo sem modulo NVIDIA: `nvidia-smi` morre apos reboot
+
+Sintoma (2026-11-11): `nvidia-smi` = "couldn't communicate with the NVIDIA
+driver"; `lspci` ainda mostra a GPU; `modprobe nvidia` = `Module nvidia not found
+in /lib/modules/<kernel>`; o Ollama sobe **em CPU** (`library=cpu`,
+`total_vram="0 B"`) e tudo fica lento sem dar erro.
+
+Causa: o `unattended-upgrades` instalou kernel novo (5.15.0-203) via metapacote
+`linux-generic`, mas `linux-modules-nvidia-` esta na blacklist dele (de proposito,
+por causa dos pacotes `nvidia-*` em hold). Resultado: kernel novo, sem
+`linux-modules-nvidia-595-open-<kernel>`. O estrago so aparece no **proximo
+reboot**, que boota o kernel novo.
+
+Conserto (sem reboot):
+
+```bash
+sudo apt-get install linux-modules-nvidia-595-open-$(uname -r | sed 's/-generic//')-generic
+sudo modprobe nvidia && nvidia-smi
+sudo nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml
+sudo systemctl restart ollama nvidia-power-limit
+```
+
+Confirme `library=CUDA` no journal do Ollama. O `nvidia-power-limit.service`
+falha no boot sem driver e precisa do restart.
+
+Prevencao: `/etc/apt/apt.conf.d/51-hawk-kernel-nvidia` bloqueia
+`linux-generic`/`linux-image-`/`linux-headers-`/`linux-modules-` no
+unattended-upgrades. Kernel novo agora e manual e **sempre junto do modulo**:
+`sudo apt install linux-image-X linux-modules-nvidia-595-open-X`.
+O dry-run (`unattended-upgrade --dry-run -d`) deve listar esses pins.
+
 ### Diagnostico apressado: 503 do swap nem sempre e lentidao de carga
 
 Um `gpu_busy`/`indisponivel` depois de ~75s parece o laco de espera do

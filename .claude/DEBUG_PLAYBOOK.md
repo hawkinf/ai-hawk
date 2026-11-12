@@ -259,6 +259,16 @@ unattended-upgrades. Kernel novo agora e manual e **sempre junto do modulo**:
 `sudo apt install linux-image-X linux-modules-nvidia-595-open-X`.
 O dry-run (`unattended-upgrade --dry-run -d`) deve listar esses pins.
 
+### Modelo aquecido no boot do Ollama
+
+Quem carrega o modelo padrao na GPU apos o boot e o `hawk-ollama-warm.service`
+(script `/usr/local/sbin/hawk-ollama-warm`). Ele le `/etc/default/hawk-ollama-warm`:
+`HAWK_WARM_MODEL` (desde 2026-11-12 = `qwen3.8:27b`, antes `gemma4:26b`) e
+`HAWK_WARM_KEEP=30m`. Trocar: edite o arquivo e `sudo systemctl restart
+hawk-ollama-warm`. O Ollama descarrega sozinho apos `OLLAMA_KEEP_ALIVE=30m`
+(`ollama.service.d/90-rtx3090.conf`); fixar em `-1` segura ~17 GB de VRAM e pode
+travar o swap para o Gemma4 (`gpu_busy`), por isso nao foi feito.
+
 ### Diagnostico apressado: 503 do swap nem sempre e lentidao de carga
 
 Um `gpu_busy`/`indisponivel` depois de ~75s parece o laco de espera do
